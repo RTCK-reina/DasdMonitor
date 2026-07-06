@@ -209,20 +209,23 @@ final class Monitor: ObservableObject {
         let spin = s.keys.filter { (s[$0] ?? 0) >= 3 && (c[$0] ?? 0) >= 2 }
             .max(by: { (s[$0]! + c[$0]!) < (s[$1]! + c[$1]!) })
         let cores = rawCpu / 100.0
-        if rawCpu >= 60 || swapGB >= 5 {
+        let footGB = footMB / 1024.0
+        // swapはシステム全体の状態でdasd固有ではない → 判定色には使わず注記に降格
+        let swapNote = swapGB >= 5 ? String(format: " ※システムswap %.1fGB（メモリ圧迫の名残・自然に減る）", swapGB) : ""
+
+        if rawCpu >= 60 || footGB >= 8 {
             verdictColor = .red
-            var t = String(format: "🔴 高負荷 CPU %.1f%%（≒%.1fコア占有）/ swap %.1fGB。", cpu, cores, swapGB)
+            var t = String(format: "🔴 dasd暴走 CPU %.1f%%（≒%.1fコア）/ mem %.1fGB。", cpu, cores, footGB)
             if let sp = spin { t += " 空回り: \(sp)。" }
-            t += " 推奨:再起動でswap一掃。"
-            verdict = t
-        } else if rawCpu >= 20 || swapGB >= 1.5 || spin != nil {
+            verdict = t + swapNote
+        } else if rawCpu >= 15 || footGB >= 3 {
             verdictColor = .orange
-            var t = String(format: "🟡 やや負荷 CPU %.1f%%（≒%.1fコア）/ swap %.1fGB。", cpu, cores, swapGB)
-            if let sp = spin { t += " \(sp) が空回り中。" }
-            verdict = t
+            var t = String(format: "🟡 dasd活発 CPU %.1f%% / mem %.1fGB。", cpu, footGB)
+            if let sp = spin { t += " \(sp) が出入り。" }
+            verdict = t + swapNote
         } else {
             verdictColor = .green
-            verdict = String(format: "🟢 正常 CPU %.1f%% / swap %.1fGB。", cpu, swapGB)
+            verdict = String(format: "🟢 dasd正常 CPU %.1f%% / mem %.0fMB。", cpu, footMB) + swapNote
         }
     }
 
