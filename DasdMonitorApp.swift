@@ -20,6 +20,15 @@ enum Shell {
         p.waitUntilExit()
         return String(data: d, encoding: .utf8) ?? ""
     }
+
+    // dasd は root プロセス。ユーザ権限の killall は EPERM で失敗するため、
+    // 管理者権限（パスワード確認ダイアログ）で実行する。launchd が自動再起動する。
+    static func restartDasd() {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        p.arguments = ["-e", "do shell script \"killall dasd\" with administrator privileges"]
+        try? p.run()
+    }
 }
 
 // MARK: - Category coloring
@@ -315,8 +324,8 @@ struct ContentView: View {
 
             Divider()
             HStack {
-                Button("dasd を再起動") { _ = Shell.run("killall dasd") }
-                    .help("スピン中のdasdを落とす（launchdが自動再起動）")
+                Button("dasd を再起動") { Shell.restartDasd() }
+                    .help("killall dasd を管理者権限で実行（パスワード確認あり／launchdが自動再起動）")
                 Spacer()
                 Button("Quit") { NSApplication.shared.terminate(nil) }
             }.font(.caption)
